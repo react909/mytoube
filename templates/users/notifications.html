@@ -1,0 +1,205 @@
+<!-- templates/users/messages/notifications.html -->
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Уведомления</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- ПРАВИЛЬНЫЙ ПУТЬ к CSS -->
+    <link rel="stylesheet" href="{% static 'users/messages/css/notifications.css' %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+<div class="notifications-container">
+    <!-- Хедер -->
+    <div class="notifications-header">
+        <div class="header-content">
+            <a href="{% url 'videos:home' %}" class="back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <h1>Уведомления</h1>
+            <div class="header-actions">
+                <button class="btn btn-outline-secondary btn-sm" id="mark-all-read">
+                    Прочитать все
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" id="settings-btn">
+                    <i class="fas fa-cog"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Фильтры -->
+    <div class="notifications-filters">
+        <div class="filter-buttons">
+            <button class="filter-btn active" data-filter="all">
+                <i class="fas fa-bell"></i> Все
+            </button>
+            <button class="filter-btn" data-filter="unread">
+                <i class="fas fa-circle"></i> Непрочитанные
+                {% if unread_count > 0 %}
+                <span class="filter-badge">{{ unread_count }}</span>
+                {% endif %}
+            </button>
+            <button class="filter-btn" data-filter="messages">
+                <i class="fas fa-comment"></i> Сообщения
+            </button>
+            <button class="filter-btn" data-filter="likes">
+                <i class="fas fa-heart"></i> Лайки
+            </button>
+            <button class="filter-btn" data-filter="subscriptions">
+                <i class="fas fa-user-plus"></i> Подписки
+            </button>
+            <button class="filter-btn" data-filter="comments">
+                <i class="fas fa-comment-dots"></i> Комментарии
+            </button>
+        </div>
+    </div>
+
+    <!-- Список уведомлений -->
+    <div class="notifications-list" id="notifications-list">
+        {% for group in grouped_notifications %}
+        <div class="notification-item {% if not group.notification.is_read %}unread{% endif %}"
+             data-notification-id="{{ group.notification.id }}"
+             data-type="{{ group.notification.notification_type }}">
+
+            <!-- Аватар и иконка типа уведомления -->
+            <div class="notification-avatar">
+                {% if group.notification.sender and group.notification.sender.profile.avatar %}
+                <img src="{{ group.notification.sender.profile.avatar.url }}" alt="avatar">
+                {% else %}
+                <div class="default-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                {% endif %}
+
+
+                {% if not group.notification.is_read %}
+                <div class="unread-indicator"></div>
+                {% endif %}
+
+                <div class="notification-type-badge {{ group.notification.notification_type }}">
+                    {% if group.notification.notification_type == 'message' %}
+                    <i class="fas fa-comment"></i>
+                    {% elif group.notification.notification_type == 'like' %}
+                    <i class="fas fa-heart"></i>
+                    {% elif group.notification.notification_type == 'subscribe' %}
+                    <i class="fas fa-user-plus"></i>
+                    {% elif group.notification.notification_type == 'comment' %}
+                    <i class="fas fa-comment-dots"></i>
+                    {% else %}
+                    <i class="fas fa-bell"></i>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="notification-content"
+                 onclick="window.location.href='{{ group.notification.get_absolute_url }}'">
+                <div class="notification-text">
+                        <span class="sender-name">
+                            {% if group.notification.sender %}
+                                {{ group.notification.sender.username }}
+                                {% if group.notification.sender.profile.is_verified %}
+                                <img class="verified-badge"
+                                     src="/static/images/1711047110_-removebg-preview-fotor-2025092801841.png" alt="✓">
+                                {% endif %}
+                            {% else %}
+                                Система
+                            {% endif %}
+                        </span>
+
+
+                    {% if group.notification.notification_type == 'message' %}
+                    отправил вам сообщение
+                    {% if group.count > 1 %}
+                    <span class="message-count">({{ group.count }})</span>
+                    {% endif %}
+                    {% else %}
+                    {{ group.notification.message }}
+                    {% if group.count > 1 %}
+                    <span class="notification-count">({{ group.count }})</span>
+                    {% endif %}
+                    {% endif %}
+                </div>
+
+                <div class="notification-meta">
+                        <span class="notification-time">
+                            {{ group.notification.created_at|timesince }} назад
+                        </span>
+                    {% if not group.notification.is_read %}
+                    <span class="unread-dot"></span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Действия -->
+            <div class="notification-actions">
+                {% if group.notification.notification_type == 'message' and group.notification.sender %}
+                <a href="{% url 'users:chat' group.notification.sender.username %}" class="btn-action"
+                   onclick="event.stopPropagation()">
+                    <i class="fas fa-reply"></i>
+                </a>
+                {% elif group.notification.notification_type == 'subscribe' and group.notification.sender %}
+                <a href="{% url 'users:profile' group.notification.sender.username %}" class="btn-action"
+                   onclick="event.stopPropagation()">
+                    <i class="fas fa-user"></i>
+                </a>
+                {% else %}
+                <a href="{{ group.notification.get_absolute_url }}" class="btn-action"
+                   onclick="event.stopPropagation()">
+                    <i class="fas fa-eye"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="no-notifications">
+            <div class="empty-icon">
+                <i class="fas fa-bell-slash"></i>
+            </div>
+            <h3>Нет уведомлений</h3>
+            <p>Здесь будут появляться уведомления о новых событиях</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- CSRF токен для AJAX запросов -->
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+<script src="{% static 'users/messages/js/notifications.js' %}"></script>
+<script>
+    function createTestNotification(type) {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        let url = '';
+
+        if (type === 'like') {
+            url = '/users/notifications/test/like/{{ request.user.id }}/';
+        } else if (type === 'subscribe') {
+            url = '/users/notifications/test/subscribe/{{ request.user.id }}/';
+        }
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                alert('Тестовое уведомление создано! Обнови страницу');
+            } else {
+                alert('Ошибка: ' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('Ошибка сети: ' + error);
+        });
+    }
+</script>
+</body>
+</html>

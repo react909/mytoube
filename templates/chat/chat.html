@@ -1,0 +1,190 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Чат с {{ chat_user.username }}</title>
+    <link rel="stylesheet" href="{% static 'chat/chat.css' %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body data-chat-user-id="{{ chat_user.id }}" data-current-user-id="{{ request.user.id }}">
+<div class="chat-container">
+
+
+    <div class="chat-header">
+
+
+        <a href="{% url 'users:profile' chat_user.username %}"
+           style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 12px; flex: 1;">
+            <div class="avatar-container">
+                {% if chat_user.profile.avatar %}
+                <img src="{{ chat_user.profile.avatar.url }}" alt="avatar" class="avatar">
+                {% else %}
+                <div class="default-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="header-info">
+            <span class="chat-username">
+                {{ chat_user.username }}
+                {% if chat_user.profile.is_verified %}
+                <img class="verified-badge" src="/static/images/1711047110_-removebg-preview-fotor-2025092801841.png"
+                     alt="✓">
+                {% endif %}
+            </span>
+                <div class="user-status" id="user-status">
+                    {% if chat_user.profile.is_online %}
+                    <span class="online-text">online</span>
+                    {% else %}
+                    <span class="offline-text">был(а) {{ chat_user.profile.last_activity|timesince }} назад</span>
+                    {% endif %}
+                </div>
+            </div>
+        </a>
+        <div class="div">
+            <a href="{% url 'users:notifications' %}" class="back-btn">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+        </div>
+
+    </div>
+
+
+    <div id="chat-box" class="chat-box">
+        {% for msg in messages %}
+        <div class="message {% if msg.sender == request.user %}sent{% else %}received{% endif %}"
+             data-message-id="{{ msg.id }}">
+
+            <!-- ✅ СООБЩЕНИЯ ДРУГОГО ЧЕЛОВЕКА (слева) -->
+            {% if msg.sender != request.user %}
+            <div class="message-avatar-container">
+                {% if msg.sender.profile.avatar %}
+                <img src="{{ msg.sender.profile.avatar.url }}" class="message-avatar" alt="{{ msg.sender.username }}">
+                {% else %}
+                <div class="default-avatar small">
+                    <i class="fas fa-user"></i>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="message-bubble">
+                {% if msg.sender != request.user %}
+                <div class="message-author">
+                    <a href="{% url 'users:profile' msg.sender.username %}" class="user-link">
+                        @{{ msg.sender.username }}
+                        {% if msg.sender.profile.is_verified %}
+                        <img class="verified-badge"
+                             src="/static/images/1711047110_-removebg-preview-fotor-2025092801841.png" alt="✓">
+                        {% endif %}
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if msg.content %}
+                <p class="message-text">{{ msg.content }}</p>
+                {% endif %}
+
+                {% if msg.file %}
+                <div class="message-file">
+                    {% if msg.file.url|lower|slice:'-4:' == '.mp4' or msg.file.url|lower|slice:'-5:' == '.webm' %}
+                    <video controls class="media-content">
+                        <source src="{{ msg.file.url }}" type="video/mp4">
+                    </video>
+                    {% else %}
+                    <img src="{{ msg.file.url }}" alt="file" class="media-content" loading="lazy">
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <div class="message-time">
+                    {{ msg.timestamp|date:"H:i" }}
+                    {% if msg.sender == request.user %}
+                    <span class="message-status">✓✓</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- ✅ МЕНЮ ДЛЯ СВОИХ СООБЩЕНИЙ (после bubble, перед аватаркой) -->
+            {% if msg.sender == request.user %}
+            <div class="message-menu">
+                <button class="message-menu-btn" onclick="toggleMessageMenu({{ msg.id }})">
+                    <i class="fas fa-ellipsis-v"></i>
+                </button>
+                <div class="message-menu-dropdown" id="menu-{{ msg.id }}">
+                    <button onclick="copyMessage({{ msg.id }})" class="menu-item">
+                        <i class="fas fa-copy"></i> Копировать
+                    </button>
+                    <button onclick="deleteMessage({{ msg.id }})" class="menu-item text-danger">
+                        <i class="fas fa-trash"></i> Удалить
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- ✅ СВОЯ АВАТАРКА (только для своих сообщений, справа) -->
+            {% if msg.sender == request.user %}
+            <div class="message-avatar-container">
+                {% if request.user.profile.avatar %}
+                <img src="{{ request.user.profile.avatar.url }}" class="message-avatar"
+                     alt="{{ request.user.username }}">
+                {% else %}
+                <div class="default-avatar small">
+                    <i class="fas fa-user"></i>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+        </div>
+        {% empty %}
+        <div class="no-messages">
+            <div class="welcome-icon">💬</div>
+            <p>Начните общение с @{{ chat_user.username }}</p>
+            <small>Сообщения, которые вы отправляете, появятся здесь</small>
+        </div>
+        {% endfor %}
+    </div>
+
+    <form id="chat-form" class="chat-form" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="file" id="file-input" name="file" style="display:none;" accept="image/*,video/*">
+
+        <div class="chat-controls">
+            <button type="button" class="attach-btn" id="attach-btn">
+                <i class="fas fa-paperclip"></i>
+            </button>
+
+            <div class="input-container">
+                <input type="text" id="chat-input" name="content" placeholder="Написать сообщение..." autocomplete="off"
+                       autofocus>
+            </div>
+
+            <button type="submit" class="send-btn" id="send-btn">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Font Awesome для иконок -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+
+<script>
+    const CHAT_USER_ID = {{ chat_user.id }};
+    const CURRENT_USER_ID = {{ request.user.id }};
+    const CURRENT_USERNAME = '{{ request.user.username }}';
+    const CHAT_USER_USERNAME = '{{ chat_user.username }}';
+    const CSRF_TOKEN = '{{ csrf_token }}';
+</script>
+<script src="{% static 'chat/chat.js' %}"></script>
+<script>
+    window.CHAT_USER_ID = {{ chat_user.id }};
+    window.CURRENT_USER_ID = {{ request.user.id }};
+    window.CURRENT_USERNAME = '{{ request.user.username }}';
+</script>
+</body>
+</html>
